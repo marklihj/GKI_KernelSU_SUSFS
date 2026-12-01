@@ -567,9 +567,14 @@ jobs:
           # tag) consistency: SukiSU / Official default to the latest tag, ReSukiSU defaults to main.
           resolve_latest_release() {
             local repo="$1"
-            curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-              "https://api.github.com/repos/$repo/releases?per_page=15" \
-            | jq -r 'map(select((.assets|length)>0)) | ((map(select(.prerelease))|first) // first) | .tag_name // empty'
+            local payload
+            payload=$(curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+              "https://api.github.com/repos/$repo/releases?per_page=15" 2>/dev/null || true)
+            if ! printf '%s' "$payload" | jq -e 'type == "array"' >/dev/null 2>&1; then
+              echo "release API returned non-array for $repo; skip" >&2
+              return 0
+            fi
+            printf '%s' "$payload" | jq -r 'map(select((.assets|length)>0)) | ((map(select(.prerelease))|first) // first) | .tag_name // empty' 2>/dev/null || true
           }
 
           case "$variant_input" in
@@ -584,7 +589,7 @@ jobs:
               if [ "${{ inputs.enable_susfs }}" = "false" ]; then
                 REL=$(resolve_latest_release "SukiSU-Ultra/SukiSU-Ultra")
                 if [ -n "$REL" ]; then BRANCH="-s $REL"; echo "SukiSU (no SUSFS) using latest release: $REL";
-                else echo "No SukiSU release resolved, falling back to main"; BRANCH="-s main"; fi
+                else echo "No SukiSU release resolved, falling back to v3.0.0 tag"; BRANCH="-s v3.0.0"; fi
               else
                 BRANCH="-s builtin"
                 echo "SukiSU with SUSFS enabled, using builtin branch"
