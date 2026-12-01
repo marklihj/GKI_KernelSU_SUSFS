@@ -684,6 +684,17 @@ jobs:
             echo "KSU_LATEST_COMMIT_DATE=unknown" >> $GITHUB_ENV
           fi
 
+      - name: Fix SukiSU SELinux compat probe for GKI 6.6
+        if: inputs.ksu_variant == 'SukiSU' && inputs.kernel_version == '6.6' && inputs.ksu_mode != 'KSU disabled'
+        working-directory: ${{ env.KERNEL_ROOT }}/KernelSU
+        shell: bash
+        run: |
+          F="kernel/kbuild-config/compat.mk"
+          if [ -f "$F" ]; then
+            sed -i 's|^CFLAGS_core/init.o += -DKSU_COMPAT_HAS_SELINUX_STATE$|# GKI 6.6 avc_has_perm() takes 5 args; probe disabled|' "$F"
+            grep -n 'KSU_COMPAT_HAS_SELINUX_STATE' "$F" || true
+          fi
+
       - name: Configure SukiSU manager info
         if: (inputs.ksu_variant == 'SukiSU' || inputs.ksu_variant == 'SukiSU(40726)' || inputs.ksu_variant == 'SukiSU(40548)') && inputs.ksu_mode != 'KSU disabled'
         working-directory: ${{ env.KERNEL_ROOT }}/KernelSU
